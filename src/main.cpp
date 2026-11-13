@@ -1,5 +1,5 @@
 #include <global.h>
-#define LED_PIN 2
+#define LED_PIN 48
 
 const char *ssid = WIFI_SSID; // Enter your WiFi name
 const char *password = WIFI_PASSWORD;  // Enter WiFi password
