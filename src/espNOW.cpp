@@ -1,9 +1,9 @@
 #include "espNOW.h"
+// dc:0a:69:c7:e3:cc
 
-//ADJUST TO THE DEVICE'S MAC ADDRESS YOU WANT TO SENT DATA 
-// uint8_t broadcastAddress[6] = {0x94, 0xe6, 0x86, 0x0d, 0xe2, 0xf4};
-uint8_t broadcastAddress[6] = {0xdc, 0x0a, 0x69, 0xc7, 0xe3, 0xcc};
-
+//adjust to the MAC address device you want to send data
+uint8_t broadcastAddress[6] = {0xA4, 0xCB, 0X8F, 0xF1, 0xF6, 0x04};
+// uint8_t broadcastAddress[6] = {0xdc, 0x0a, 0x69, 0xc7, 0xe3, 0xcc}; // esp32 s3
 String success;
 
 struct_message  incomingReadings;
@@ -32,7 +32,8 @@ void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len){
     memcpy(&incomingReadings, incomingData, sizeof(incomingReadings));
     Serial.print("Byte received: ");
     Serial.println(len);
-
+    
+    //   Add the incoming value here:
     float incomingFloat = incomingReadings.sensorData;
     Serial.print("[Received] Float: ");
     Serial.println(incomingFloat);
@@ -73,9 +74,7 @@ void initESPNOW(){
     esp_now_register_recv_cb(esp_now_recv_cb_t(onDataRecv));
 }
 
-
-// FUNCTION TESTING
-
+// TESTING FUNCTION
 void sendData(){
      myData.sensorData = random(0, 10000) / 100.0f;
 
