@@ -1,2 +1,12 @@
-.pio
-.vscode
+#COLLECT_ESP32 sub project
+COLLECT_ESP32/.pio
+COLLECT_ESP32/.vscode
+COLLECT_ESP32/dump.txt
+
+#EDGE1_ESP32 sub project
+EDGE1_ESP32/.pio
+EDGE1_ESP32/.vscode
+
+#EDGE2_ESP32 sub project
+EDGE2_ESP32/.pio
+EDGE2_ESP32/.vscode

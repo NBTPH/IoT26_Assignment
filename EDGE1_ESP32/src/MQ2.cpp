@@ -1,0 +1,22 @@
+#include <MQ2.h>
+
+QueueHandle_t MQ2_result_queue = NULL;
+
+void TaskMQ2(void *pvParameter){
+    MQ2_result_queue = xQueueCreate(5, sizeof(uint16_t));
+    uint16_t mq2_result = 0;
+    //TODO: Setup other stuff here
+
+    while(1){
+
+        //TODO: Read sensor then assign to mq2_result
+
+        //Then push the value into queue
+        if(xQueueSend(MQ2_result_queue, (void *)&mq2_result, 1) != pdTRUE){
+            printf("MQ2 queue FULL!\n");
+        }
+
+        //Delay whatever
+        vTaskDelay(100);
+    }
+}

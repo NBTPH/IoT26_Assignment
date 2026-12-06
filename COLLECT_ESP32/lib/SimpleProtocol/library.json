@@ -1,0 +1,10 @@
+{
+  "name": "SimpleProtocol",
+  "version": "0.1.0",
+  "description": "A simple protocol used for transmitting data and communitations between devices",
+  "build": {
+    "includeDir": ".",
+    "srcDir": "."
+  },
+  "dependencies": []
+}

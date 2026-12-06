@@ -1,0 +1,10 @@
+{
+  "name": "TinyModbusMaster",
+  "version": "0.1.0",
+  "description": "Light weight, dynamically allocated implementation of ModbusMaster",
+  "build": {
+    "includeDir": ".",
+    "srcDir": "."
+  },
+  "dependencies": []
+}
