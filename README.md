@@ -6,10 +6,10 @@ This repository is the implementation of the demonstration showcasing a smart ho
 | Code  | Technology elements                                                                 | Points | Implemented by |
 | :---: | ----------------------------------------------------------------------------------- | :----: | :------------: |
 |  T02  | Sensor using the Modbus RS485 interface                                             |   1    |     NBTPH      |
-|  T03  | Sensor connected to another device via BLE                                          |  1.5   |                |
+|  T03  | Sensor connected to another device via BLE                                          |  1.5   |   kai-madmax   |
 |  T04  | Information inferred by AI (TinyML running on the device)                           |   1    |     NBTPH      |
 |  T05  | Tooling for data collection, training and exporting a TinyML model                  |   1    |     NBTPH      |
-|  T06  | Wireless communication using ESP-NOW                                                |  1.5   |                |
+|  T06  | Wireless communication using ESP-NOW                                                |  1.5   |   kai-madmax   |
 |  T07  | On-device web server (self-implemented – local display and control)                 |   1    |                |
 |  T08  | IoT Gateway implemented on a PC (or Raspberry Pi)                                   |   1    |     NBTPH      |
 |  T11  | Develop the application, design dashboards, monitor and control remotely on CoreIOT |   1    |                |
