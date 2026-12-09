@@ -1,4 +1,4 @@
-#include WEBPAGE_H
+#ifndef WEBPAGE_H
 #define WEBPAGE_H
 
 #include <global.h>

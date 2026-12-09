@@ -4,21 +4,12 @@
 #include <ArduinoJson.h>
 #include <main.h>
 #include <telemetry.h>
+#include <simulation.h>
 #include <button.h>
 #include <cctype>
 #include <cstring>
 
 // Supply hardware pins through board build flags when the controls are wired.
-
-#define ONBOARD_LED_PIN -1
-#define LIGHT1_PIN -1
-#define LIGHT2_PIN -1
-#define FAN_PIN -1
-#define NEO_PIN -1
-
-#define LIGHT1_BUTTON_PIN -1
-#define LIGHT2_BUTTON_PIN -1
-#define FAN_ADJUST_PIN -1
 
 
 Adafruit_NeoPixel led_pixel(1, NEO_PIN);
@@ -54,6 +45,10 @@ void setup(){
         return;
     }
     if(xTaskCreate(TaskTelemetry, "telemetry task", 4096, NULL, 1, NULL) != pdPASS){
+        Serial.println("[APP] Failed to start telemetry task");
+    }
+
+    if(xTaskCreate(TaskSimulation, "simulation task", 4096, NULL, 1, NULL) != pdPASS){
         Serial.println("[APP] Failed to start telemetry task");
     }
 
@@ -142,13 +137,19 @@ void loop(){
         }
     }
 
-    unsigned int adc_fan_control = analogRead(FAN_ADJUST_PIN);
-
-    //Uhhh how do we implement it so that both platform and external adjust will be both be controlled but evaluate external adjust later than platform read
-    //Like have to remember last value of reading too?????
+    unsigned int adc_fan_control = 0;
+    if(SIMULATION_DATA){
+        adc_fan_control = sim_adc;
+    }
+    else{
+        adc_fan_control = analogRead(FAN_ADJUST_PIN);
+    }
 
     //ADC controls take the priority first
-    if(abs(adc_fan_control - last_adc) > 10){ //to avoid ADC noise, only take in when it has a difference of more than 10
+    const unsigned int adc_difference = adc_fan_control >= last_adc
+        ? adc_fan_control - last_adc
+        : last_adc - adc_fan_control;
+    if(adc_difference > 10){ //to avoid ADC noise, only take in when it has a difference of more than 10
         last_adc = adc_fan_control;
         new_fan_speed =  (float)adc_fan_control;
     }

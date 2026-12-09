@@ -14,40 +14,56 @@ static void neo_control(std::string control){
 }
 
 static void fan_control(unsigned int control){
-    coreiot.write_key("neo", control);
+    coreiot.write_key("fan", control);
 }
 
 //Always updates to the telemetry every 1s
 static bool get_light1(){
-    return coreiot.read_key("light1");
+    bool value = false;
+    coreiot.read_key("light1", value);
+    return value;
 }
 
 static bool get_light2(){
-    return coreiot.read_key("light2");
+    bool value = false;
+    coreiot.read_key("light2", value);
+    return value;
 }
 
 static std::string get_neo(){
-    return coreiot.read_key("neo");
+    std::string value;
+    coreiot.read_key("neo", value);
+    return value;
 }
 
 static unsigned int get_fan(){
-    return coreiot.read_key("fan");
+    unsigned int value = 0;
+    coreiot.read_key("fan", value);
+    return value;
 }
 
 static unsigned int get_gas(){
-    return coreiot.read_key("gas");
+    unsigned int value = 0;
+    coreiot.read_key("gas", value);
+    return value;
 }
 
-static unsigned int get_temp(){
-    return coreiot.read_key("temperature");
+static float get_temp(){
+    float value = 0;
+    coreiot.read_key("temperature", value);
+    return value;
 }
 
-static unsigned int get_humid(){
-    return coreiot.read_key("humidity");
+static float get_humid(){
+    float value = 0;
+    coreiot.read_key("humidity", value);
+    return value;
 }
 
-static unsigned int get_tinyml(){
-    return coreiot.read_key("tinyml");
+static float get_tinyml(){
+    float value = 0;
+    coreiot.read_key("tinyml", value);
+    return value;
 }
 
 void TaskWebpage(void *pvParameter){
