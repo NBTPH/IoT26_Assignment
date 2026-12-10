@@ -5,12 +5,12 @@
 //Broker platform
 #define BROKER_URL "app.coreiot.io"
 #define BROKER_PORT 1883U
-#define USE_ACCESS_TOKEN false
+#define USE_ACCESS_TOKEN true
 #define GATEWAY_IP "192.168.1.28"
 #define GATEWAY_PORT 1883U
 
 //Credentials config
-#define ACCESS_TOKEN ""
+#define ACCESS_TOKEN "SeOeD56tDpZdhrR1EbRT"
 #define CLIENT_ID "ESP32-NODEMCU"
 #define USERNAME "esp32"
 #define PASSWORD "7678"

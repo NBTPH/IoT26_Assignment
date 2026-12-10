@@ -3,18 +3,17 @@
 
 #include <stdio.h>
 #include <WiFi.h>
-
+#include <esp_now.h>
 #include <string.h>
 
-// change address to your esp32 MAC ADDRESS here!!!
+// change address to your ESP32 MAC ADDRESS here!!!
 extern uint8_t broadcastAddress[6];
 
 extern String success;
 
-typedef struct{
+typedef struct {
     float sensorData;
     char text[32];
-    
 } struct_message;
 
 extern struct_message incomingReadings;

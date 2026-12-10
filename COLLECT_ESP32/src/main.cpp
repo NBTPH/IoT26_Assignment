@@ -5,9 +5,10 @@
 #include <ArduinoJson.h>
 #include <CoreIOT.h>
 #include <wifi_credentials.h>
+#include <webpage.h>
 #include <cstring>
 
-#define LED_PIN -1
+#define LED_PIN 48
 
 // Adafruit_NeoPixel led_pixel(1, LED_PIN);
 unsigned int timer = 0;
@@ -16,7 +17,7 @@ bool LED_state = false;
 bool updating_telemetry = false;
 
 WiFiClient netClient;
-CoreIOT coreiot(netClient, CIOT_DeviceType::EDGE);
+CoreIOT coreiot(netClient);
 
 void onchange_light1(const bool &value);
 void onchange_light2(const bool &value);
@@ -40,6 +41,7 @@ void setup(){
 
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     coreiot.begin();
+    Webpage_Init();
 
     // TaskCommunication owns the queues; the application only sends and receives frames.
     if(xTaskCreate(TaskCommunication, "communication task", 4096, NULL, 3, NULL) != pdPASS){
@@ -71,6 +73,7 @@ void loop(){
     if(WiFi.status() == WL_CONNECTED){
         coreiot.loop();
     }
+    Webpage_HandleClient();
 
     if(Transmit_Queue == NULL || Receive_Queue == NULL){
         delay(10);
@@ -79,9 +82,9 @@ void loop(){
 
     SimpleProtocol_frame receive_frame = {};
     if(xQueueReceive(Receive_Queue, (void*)&receive_frame, 1) == pdTRUE){
-        Serial.print("[APP] message received: ");
-        Serial.write(receive_frame.payload, receive_frame.length);
-        Serial.println("");
+        // Serial.print("[APP] message received: ");
+        // Serial.write(receive_frame.payload, receive_frame.length);
+        // Serial.println("");
 
         JsonDocument json_payload;
         DeserializationError error = deserializeJson(json_payload, receive_frame.payload, receive_frame.length);

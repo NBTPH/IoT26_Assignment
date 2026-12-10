@@ -1,0 +1,131 @@
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IoT System Monitoring</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f1f5f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; }
+    main { max-width: 920px; margin: auto; }
+    h1 { margin: 0 0 4px; }
+    .subtitle, .muted { color: #64748b; }
+    .subtitle { margin: 0 0 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; box-shadow: 0 4px 14px #0f172a0a; }
+    .label { color: #64748b; }
+    .value { font-size: 1.9rem; font-weight: 700; margin-top: 8px; overflow-wrap: anywhere; }
+    .unit { color: #64748b; font-size: .9rem; }
+    .controls { margin-top: 14px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid #e2e8f0; }
+    .row:last-child { border-bottom: 0; }
+    input[type=range] { width: min(58%, 420px); accent-color: #2563eb; }
+    input[type=color] { width: 54px; height: 38px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 7px; background: white; }
+    .switch { width: 48px; height: 28px; accent-color: #2563eb; }
+    output { min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+    button { border: 1px solid #cbd5e1; border-radius: 8px; background: white; padding: 8px 12px; font: inherit; cursor: pointer; }
+    button:hover { background: #f8fafc; }
+    button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
+    #connection { margin: 16px 0 0; color: #64748b; font-size: .92rem; }
+    .online { color: #15803d !important; }
+    .offline { color: #b91c1c !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>IoT System Monitoring</h1>
+    <p class="subtitle">Sensor data and EDGE1/EDGE2 device control</p>
+
+    <section class="grid" aria-label="Sensor data">
+      <article class="card"><div class="label">Temperature</div><div class="value"><span id="temperature">--</span></div><div class="unit">°C</div></article>
+      <article class="card"><div class="label">Humidity</div><div class="value"><span id="humidity">--</span></div><div class="unit">%</div></article>
+      <article class="card"><div class="label">Gas</div><div class="value"><span id="gas">--</span></div><div class="unit">ADC value</div></article>
+      <article class="card"><div class="label">TinyML Result</div><div class="value"><span id="tinyml">--</span></div><div class="unit">Model value</div></article>
+    </section>
+
+    <section class="card controls" aria-label="Device control">
+      <h2>EDGE2 Control</h2>
+      <label class="row" for="light1"><span>Light 1</span><input class="switch" id="light1" type="checkbox" disabled></label>
+      <label class="row" for="light2"><span>Light 2</span><input class="switch" id="light2" type="checkbox" disabled></label>
+      <label class="row" for="fan"><span>Fan value <span class="muted">(0–4095)</span></span><input id="fan" type="range" min="0" max="4095" value="0" disabled><output id="fan-value">0</output></label>
+      <label class="row" for="neo"><span>NeoPixel color</span><input id="neo" type="color" value="#000000" disabled></label>
+      <div class="row"><span id="control-hint" class="muted">Waiting for EDGE2 registration.</span><button id="refresh" type="button">Refresh</button></div>
+    </section>
+
+    <p id="connection" role="status">Connecting to collector...</p>
+  </main>
+
+  <script>
+    const connection = document.getElementById("connection");
+    const controlsHint = document.getElementById("control-hint");
+    const light1 = document.getElementById("light1");
+    const light2 = document.getElementById("light2");
+    const fan = document.getElementById("fan");
+    const fanValue = document.getElementById("fan-value");
+    const neo = document.getElementById("neo");
+
+    function showNumber(id, value, digits = 1) {
+      document.getElementById(id).textContent = value == null ? "--" : Number(value).toFixed(digits);
+    }
+
+    async function refreshStatus() {
+      try {
+        const response = await fetch("/api/status", { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        showNumber("temperature", data.temperature);
+        showNumber("humidity", data.humidity);
+        showNumber("gas", data.gas, 0);
+        showNumber("tinyml", data.tinyml, 3);
+
+        const registered = data.registered || {};
+        light1.disabled = !registered.light1;
+        light2.disabled = !registered.light2;
+        fan.disabled = !registered.fan;
+        neo.disabled = !registered.neo;
+        if (registered.light1) light1.checked = Boolean(data.light1);
+        if (registered.light2) light2.checked = Boolean(data.light2);
+        if (registered.fan) {
+          fan.value = Number(data.fan || 0);
+          fanValue.value = fan.value;
+          fanValue.textContent = fan.value;
+        }
+        if (registered.neo && /^#[0-9a-fA-F]{6}$/.test(data.neo || "")) neo.value = data.neo;
+
+        const controlsReady = registered.light1 || registered.light2 || registered.fan || registered.neo;
+        controlsHint.textContent = controlsReady ? "Control ready." : "Waiting for EDGE2 registration.";
+        connection.textContent = data.ip ? "Collector running at " + data.ip : "Web server is running.";
+        connection.className = "online";
+      } catch (error) {
+        connection.textContent = "Fail to connect to collector: " + error.message;
+        connection.className = "offline";
+      }
+    }
+
+    async function sendControl(payload) {
+      try {
+        const response = await fetch("/api/control", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || ("HTTP " + response.status));
+        await refreshStatus();
+      } catch (error) {
+        connection.textContent = "Command not accepted: " + error.message;
+        connection.className = "offline";
+      }
+    }
+
+    light1.addEventListener("change", () => sendControl({ light1: light1.checked }));
+    light2.addEventListener("change", () => sendControl({ light2: light2.checked }));
+    fan.addEventListener("input", () => { fanValue.value = fan.value; fanValue.textContent = fan.value; });
+    fan.addEventListener("change", () => sendControl({ fan: Number(fan.value) }));
+    neo.addEventListener("change", () => sendControl({ neo: neo.value.toUpperCase() }));
+    document.getElementById("refresh").addEventListener("click", refreshStatus);
+
+    refreshStatus();
+    setInterval(refreshStatus, 2000);
+  </script>
+</body>

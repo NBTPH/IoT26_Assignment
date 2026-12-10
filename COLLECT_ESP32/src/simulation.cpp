@@ -109,7 +109,7 @@ void TaskEDGE1(void *pvParameter){
     float tinyml_result = 0;
     uint8_t tinyml_result_count = 0;
 
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    vTaskDelay(pdMS_TO_TICKS(1000));
 
     //register data keys
 
@@ -177,15 +177,15 @@ void TaskEDGE2(void *pvParameter){
         "#FF00FF"  // magenta
     };
 
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    vTaskDelay(pdMS_TO_TICKS(1000));
 
-    unsigned int light1_timer = random(5, 11) * 1000;
+    unsigned int light1_timer = random(7, 10) * 1000;
     unsigned int light1_last_timer = 0;
-    unsigned int light2_timer = random(5, 11) * 1000;
+    unsigned int light2_timer = random(7, 10) * 1000;
     unsigned int light2_last_timer = 0;
-    unsigned int fan_timer = random(10, 21) * 1000;
+    unsigned int fan_timer = random(17, 20) * 1000;
     unsigned int fan_last_timer = 0;
-    unsigned int neo_timer = random(10, 21) * 1000;
+    unsigned int neo_timer = random(17, 20) * 1000;
     unsigned int neo_last_timer = 0;
 
     light1_last_timer = light2_last_timer = fan_last_timer = neo_last_timer = millis();
