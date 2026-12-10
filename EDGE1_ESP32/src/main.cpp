@@ -5,6 +5,9 @@
 #include <communication.h>
 #include <ArduinoJson.h>
 
+#define RANDOM_SEED 26
+#define LED_PIN 48
+
 // Adafruit_NeoPixel led_pixel(1, LED_PIN);
 uint16_t edge1_msg_id = 1; //Odd message id, ensures that it doesn't clash with EDGE2 message id
 unsigned int blinky_timer = 0;
@@ -64,9 +67,7 @@ bool edge1_setup(){
 void setup(){
     Serial.begin(115200);
 
-#ifdef LED_PIN
     pinMode(LED_PIN, OUTPUT);
-#endif
 
     if(xTaskCreate(TaskCommunication, "communication task", 4096, NULL, 3, NULL) != pdPASS){
         Serial.println("[APP] Failed to start communication task");
@@ -85,9 +86,7 @@ void loop(){
         // led_pixel.setPixelColor(0, LED_state ? led_pixel.Color(20, 20, 20) : 0);
         // led_pixel.show();
         // Serial.printf("Set led %s\r\n", LED_state ? "ON" : "OFF");
-#ifdef LED_PIN
         digitalWrite(LED_PIN, LED_state);
-#endif
         LED_state = !LED_state;
     }
 

@@ -9,8 +9,13 @@ void TaskMQ2(void *pvParameter){
 
     while(1){
 
-        //TODO: Read sensor then assign to mq2_result
-
+        if(SIMULATION_DATA){
+            mq2_result = (uint16_t)random(0, 4096);
+        }
+        else{
+            //TODO: Read sensor then assign to mq2_result
+        }
+        
         //Then push the value into queue
         if(xQueueSend(MQ2_result_queue, (void *)&mq2_result, 1) != pdTRUE){
             printf("MQ2 queue FULL!\n");

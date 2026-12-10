@@ -3,4 +3,6 @@
 
 #include <Arduino.h>
 
+#define SIMULATION_DATA true
+
 #endif

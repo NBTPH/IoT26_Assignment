@@ -4,6 +4,7 @@ void task_delay(unsigned int ms);
 
 float temp, humid;
 TinyModbusMaster modbus(Serial1, task_delay);
+QueueHandle_t SHT35_result_queue = NULL;
 TempHumiSensor SHT35;
 
 void TaskSHT35(void *pvParameter){
@@ -17,12 +18,18 @@ void TaskSHT35(void *pvParameter){
 
     while (1){
         TinyModbusMaster_ret ret = modbus.read_holding_register(0x01, 0x0000, 2);
-        if (ret == TinyModbusMaster_ret::OK){
+        if (ret == TinyModbusMaster_ret::OK || SIMULATION_DATA){
             uint16_t raw_temp = modbus.get_response(0);
             uint16_t raw_humi = modbus.get_response(1);
 
-            SHT35.temperature = raw_temp / 10.0f;
-            SHT35.humidity = raw_humi / 10.0f;
+            if(SIMULATION_DATA){
+                SHT35.temperature = random(20000, 40000) * 0.001f;
+                SHT35.humidity = random(60000, 100000) * 0.001f;
+            }
+            else{
+                SHT35.temperature = raw_temp / 10.0f;
+                SHT35.humidity = raw_humi / 10.0f;
+            }
 
             // Serial.printf("Temp data %.6f\r\n", temp);
             // Serial.printf("Humi data %.6f\r\n\n", humid);
