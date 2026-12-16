@@ -1,15 +1,19 @@
-#ifndef PROJECT_ESP_NOW_TRANSPORT_H
-#define PROJECT_ESP_NOW_TRANSPORT_H
+#ifndef ESP_NOW_H
+#define ESP_NOW_H
+
+#include <global.h>
 
 #include <stdio.h>
 #include <WiFi.h>
 #include <esp_now.h>
-#include <string.h>
 
 // change address to your ESP32 MAC ADDRESS here!!!
 extern uint8_t broadcastAddress[6];
 
 extern String success;
+
+struct CommunicationContext;
+extern CommunicationContext espnow_communication_context;
 
 typedef struct {
     float sensorData;
@@ -25,6 +29,6 @@ void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len);
 
 void initESPNOW();
 bool sendData(uint8_t *p_data, size_t length);
-int recvData(uint8_t *p_buffer, size_t max_length);
+// int recvData(uint8_t *p_buffer, size_t max_length);
 
 #endif

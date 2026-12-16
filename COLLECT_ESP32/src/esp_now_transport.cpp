@@ -1,9 +1,9 @@
-#include <esp_now.h>
-#include "esp_now_transport.h"
+#include <esp_now_transport.h>
+#include <receive.h>
 // dc:0a:69:c7:e3:cc
 
 //adjust to the MAC address device you want to send data
-uint8_t broadcastAddress[6] = {0x94, 0xE6, 0x86, 0x0D, 0xF0, 0x50};
+uint8_t broadcastAddress[6] = {0xA4, 0xCB, 0x8F, 0xF1, 0x93, 0xF0};
 // uint8_t broadcastAddress[6] = {0xdc, 0x0a, 0x69, 0xc7, 0xe3, 0xcc}; // esp32 s3
 String success;
 
@@ -13,6 +13,8 @@ esp_now_peer_info_t peerInfo = {};
 
 uint8_t *receive_buffer = NULL;
 int receive_buffer_size = 0;
+
+CommunicationContext espnow_communication_context;
 
 void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status){
 
@@ -28,26 +30,8 @@ void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status){
 }
 
 void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len){
-    //Bullshit design but this should work? If receive buffer is not consumed yet, then append any incomming bytes
     
-    size_t buffer_length = (receive_buffer == NULL) ? len : receive_buffer_size + len;
-    uint8_t *new_buffer = new uint8_t[buffer_length];
-
-    if(new_buffer == NULL){
-        Serial.println("[ESPNOW ERROR] RX Buffer not allocated");
-        return;
-    }
-
-    if(receive_buffer == NULL && receive_buffer_size == 0){ //if the buffer is consumed, then just copy the data over
-        memcpy(new_buffer, incomingData, len);
-    }
-    else{
-        memcpy(new_buffer, receive_buffer, receive_buffer_size); //copy old data over
-        memcpy(&new_buffer[receive_buffer_size], incomingData, len); //append new data
-        delete[] receive_buffer; //clear to avoid memory leak
-    }
-    receive_buffer = new_buffer; //assign new buffer pointer to the global buffer
-    receive_buffer_size = buffer_length;
+    writeBuffer(&espnow_communication_context, incomingData, (size_t)len);
 
     // Serial.print("ESPNOW] Byte received: ");
     // Serial.println(len);
@@ -68,6 +52,13 @@ void initESPNOW(){
 
     Serial.print("My MAC: ");
     Serial.println(WiFi.macAddress());
+
+    if(Receive_Buffer_Queue == NULL){
+        Receive_Buffer_Queue = xQueueCreate(5, sizeof(Buffer_t));
+    }
+
+    espnow_communication_context.delivery_check = true;
+    espnow_communication_context.send = sendData;
 
     if(esp_now_init() != ESP_OK){
         Serial.println("[ERROR] Failed to initializing ESP-NOW");
@@ -111,19 +102,19 @@ bool sendData(uint8_t *p_data, size_t length){
     return true;
 }
 
-int recvData(uint8_t *p_buffer, size_t max_length){
-    //Check if buffer is provided and enough to consume all data in the receive buffer
-    if(p_buffer == NULL || max_length < receive_buffer_size){
-        return 0;
-    }
+// int recvData(uint8_t *p_buffer, size_t max_length){
+//     //Check if buffer is provided and enough to consume all data in the receive buffer
+//     if(p_buffer == NULL || max_length < receive_buffer_size){
+//         return 0;
+//     }
 
-    memcpy(p_buffer, receive_buffer, receive_buffer_size);
-    int return_length = receive_buffer_size;
+//     memcpy(p_buffer, receive_buffer, receive_buffer_size);
+//     int return_length = receive_buffer_size;
 
-    //reset buffer and other stuff after consumed
-    delete[] receive_buffer;
-    receive_buffer = NULL;
-    receive_buffer_size = 0;
+//     //reset buffer and other stuff after consumed
+//     delete[] receive_buffer;
+//     receive_buffer = NULL;
+//     receive_buffer_size = 0;
 
-    return return_length;
-}
+//     return return_length;
+// }

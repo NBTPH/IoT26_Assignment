@@ -1,12 +1,12 @@
 #include <communication.h>
-#include "esp_now.h"
+#include <esp_now_transport.h>
 #include <string.h>
 #include <new>
 #include <vector>
 
 //Some internal helper funcions
 static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit);
-static void process_receive(SimpleProtocol_frame *frame, const uint8_t *buffer, size_t buffer_length);
+static void process_receive(const uint8_t *buffer, size_t buffer_length);
 
 //Constant configs
 static const bool delivery_check = true;
@@ -22,6 +22,8 @@ static uint8_t retry_attempt = 0;
 
 QueueHandle_t Transmit_Queue = NULL;
 QueueHandle_t Receive_Queue = NULL;
+
+bool connected = false;
 
 void TaskCommunication(void *pvParameter){
     Transmit_Queue = xQueueCreate(queue_size, sizeof(SimpleProtocol_frame));

@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 
 uint16_t edge2_msg_id = 2; //Even message id, ensures that it doesn't clash with EDGE1 message id
+bool last_connected = false;
 
 bool edge2_setup(){
     JsonDocument json_container;
@@ -47,7 +48,7 @@ bool edge2_setup(){
         }
     }
 
-    Serial.print("[SIM] EDGE2 Device cannot register data keys");
+    Serial.print("[TELEM] EDGE2 Device cannot register data keys");
     return false;
 }
 
@@ -56,11 +57,19 @@ void TaskTelemetry(void *pvParameter){
     while(Transmit_Queue == NULL){
         vTaskDelay(pdMS_TO_TICKS(10));
     }
-    while(!edge2_setup()){
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-
     while(1){
+        if(!connected){
+            last_connected = false;
+        }
+        else if(!last_connected){
+            if(!edge2_setup()){
+                vTaskDelay(pdMS_TO_TICKS(1000));
+                continue;
+            }
+            last_connected = true;
+        }
+
+        // Keep sending while disconnected so delivery callbacks can detect recovery.
         JsonDocument json_container;
 
         json_container["device_name"] = "EDGE2";
@@ -72,7 +81,7 @@ void TaskTelemetry(void *pvParameter){
         if(xSemaphoreTake(state_mutex, 10) == pdTRUE){
             data["light1"] = light1_state;
             data["light2"] = light2_state;
-            data["fan"] = (unsigned int)fan_speed;
+            data["fan"] = fan_speed;
             data["neo"] = neo_hex_color;
             xSemaphoreGive(state_mutex);
 
@@ -88,13 +97,12 @@ void TaskTelemetry(void *pvParameter){
                 transmit_frame.crc = 0;
 
                 if(xQueueSend(Transmit_Queue, (void *)&transmit_frame, pdMS_TO_TICKS(5)) != pdTRUE){
-                    Serial.print("[SIM] EDGE2 Device cannot send telemetry");
+                    Serial.print("[TELEM] EDGE2 Device cannot send telemetry");
                 }
                 else{
                     edge2_msg_id += 2;
                 }
             }
-
         }
         //Update devices state every 1s
         vTaskDelay(pdMS_TO_TICKS(1000));

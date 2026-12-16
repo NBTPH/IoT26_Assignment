@@ -14,14 +14,15 @@ void TaskMQ2(void *pvParameter){
         }
         else{
             //TODO: Read sensor then assign to mq2_result
+            mq2_result = analogRead(1);
         }
         
         //Then push the value into queue
         if(xQueueSend(MQ2_result_queue, (void *)&mq2_result, 1) != pdTRUE){
-            printf("MQ2 queue FULL!\n");
+            // printf("MQ2 queue FULL!\n");
         }
 
         //Delay whatever
-        vTaskDelay(100);
+        vTaskDelay(500);
     }
 }

@@ -1,8 +1,10 @@
-#include "esp_now.h"
-// dc:0a:69:c7:e3:cc
+#include <esp_now_transport.h>
+#include <communication.h>
+#include <wifi_credentials.h>
+#include <esp_wifi.h>
 
 //adjust to the MAC address device you want to send data
-uint8_t broadcastAddress[6] = {0x94, 0xE6, 0x86, 0x0D, 0xF0, 0x50};
+uint8_t broadcastAddress[6] = {0xDC, 0x0A, 0x69, 0xC7, 0xE3, 0xCC};
 // uint8_t broadcastAddress[6] = {0xdc, 0x0a, 0x69, 0xc7, 0xe3, 0xcc}; // esp32 s3
 String success;
 
@@ -12,15 +14,25 @@ esp_now_peer_info_t peerInfo = {};
 
 uint8_t *receive_buffer = NULL;
 int receive_buffer_size = 0;
+static uint32_t last_successful_send = 0;
 
 void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status){
+    if(mac_addr == NULL || memcmp(mac_addr, broadcastAddress, sizeof(broadcastAddress)) != 0){
+        return;
+    }
+    const uint32_t current_time = millis();
 
     // Serial.print("\r\nLast Packet Sent Status: \t");
     // Serial.println(status == ESP_NOW_SEND_SUCCESS ? "[SUCCESS] Delivery Success" : "[ERROR] Delivery fail");
-    if(status == 0){
+    if(status == ESP_NOW_SEND_SUCCESS){
+        last_successful_send = current_time;
+        connected = true;
         success = "[SUCCESS] Delivery Success.";
     }
     else{
+        if(current_time - last_successful_send > 10000U){
+            connected = false;
+        }
         success = "[ERROR] Delivery fail";
     }
 
@@ -53,6 +65,8 @@ void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len){
 }
 
 void initESPNOW(){
+    connected = false;
+    last_successful_send = 0;
     WiFi.mode(WIFI_STA);
     
     // unsigned int last_print = millis();
@@ -68,6 +82,27 @@ void initESPNOW(){
     Serial.print("My MAC: ");
     Serial.println(WiFi.macAddress());
 
+    // Discover COLLECT's router channel without connecting to the router.
+    const int16_t network_count = WiFi.scanNetworks(false, true);
+    uint8_t channel = 0;
+    for(int16_t i = 0; i < network_count; ++i){
+        if(WiFi.SSID(i) == WIFI_SSID){
+            channel = static_cast<uint8_t>(WiFi.channel(i));
+            break;
+        }
+    }
+    WiFi.scanDelete();
+
+    if(channel == 0){
+        Serial.println("[ESPNOW ERROR] Could not discover the configured Wi-Fi network channel");
+        return;
+    }
+    if(esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE) != ESP_OK){
+        Serial.println("[ESPNOW ERROR] Failed to set Wi-Fi channel");
+        return;
+    }
+    Serial.printf("[ESPNOW] Using Wi-Fi channel: %u\r\n", static_cast<unsigned int>(channel));
+
     if(esp_now_init() != ESP_OK){
         Serial.println("[ERROR] Failed to initializing ESP-NOW");
         return;
@@ -81,7 +116,7 @@ void initESPNOW(){
     //register peer
     memcpy(peerInfo.peer_addr, broadcastAddress, 6);
 
-    peerInfo.channel = 0;
+    peerInfo.channel = channel;
     peerInfo.encrypt = false;
 
     // add peer

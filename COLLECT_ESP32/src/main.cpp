@@ -1,20 +1,26 @@
 #include <global.h>
-#include <BLE_Server.h>
+#include <ble_client.h>
 #include <communication.h>
 #include <simulation.h>
 #include <ArduinoJson.h>
 #include <CoreIOT.h>
 #include <wifi_credentials.h>
 #include <webpage.h>
+#include <led_status.h>
 #include <cstring>
 
-#define LED_PIN 48
-
-// Adafruit_NeoPixel led_pixel(1, LED_PIN);
+//For system stuff and LED blinky
 unsigned int timer = 0;
 uint16_t message_id = 0;
 bool LED_state = false;
 bool updating_telemetry = false;
+
+//For status LED
+static bool edge1_seen = false;
+static bool edge2_seen = false;
+static uint32_t last_edge1_receive = 0;
+static uint32_t last_edge2_receive = 0;
+static constexpr uint32_t edge_timeout_ms = 10000;
 
 WiFiClient netClient;
 CoreIOT coreiot(netClient);
@@ -30,16 +36,24 @@ void process_telemetry(const JsonDocument &json_payload);
 void setup(){
     //Connects WiFi
     Serial.begin(115200);
+    if(xTaskCreate(TaskStatusLED, "status LED task", 2048, NULL, 1, NULL) != pdPASS){
+        Serial.println("[APP] Failed to start status LED task");
+    }
     // led_pixel.begin();
     // led_pixel.clear();
     // led_pixel.show();
 
-    pinMode(LED_PIN, OUTPUT);
+    if(LED_PIN >= 0){
+        pinMode(LED_PIN, OUTPUT);
+    }
     randomSeed(analogRead(1));
 
     // BLE_Init();
 
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    Serial.println("[APP] Attempting to connect to WiFi with: ");
+    Serial.print("[APP] SSID "); Serial.print(WIFI_SSID); Serial.println("");
+    Serial.print("[APP] Password "); Serial.print(WIFI_PASSWORD); Serial.println("");
     coreiot.begin();
     Webpage_Init();
 
@@ -47,21 +61,22 @@ void setup(){
     if(xTaskCreate(TaskCommunication, "communication task", 4096, NULL, 3, NULL) != pdPASS){
         Serial.println("[APP] Failed to start communication task");
     }
-
-    // xTaskCreate(TaskSHT35, "SHT35 temp/humi sensor", 2048, NULL, 3, NULL);
-
-    if(xTaskCreate(TaskEDGE1, "Edge device 1 simulation", 4096, NULL, 3, NULL) != pdPASS){
-        Serial.println("[APP] Failed to start EDGE1 simulation");
+    if(xTaskCreate(TaskBLEClient, "BLE client task", 4096, NULL, 3, NULL) != pdPASS){
+        Serial.println("[APP] Failed to start BLE client task");
     }
-    if(xTaskCreate(TaskEDGE2, "Edge device 2 simulation", 4096, NULL, 3, NULL) != pdPASS){
-        Serial.println("[APP] Failed to start EDGE2 simulation");
-    }
+
+    // if(xTaskCreate(TaskEDGE1, "Edge device 1 simulation", 4096, NULL, 3, NULL) != pdPASS){
+    //     Serial.println("[APP] Failed to start EDGE1 simulation");
+    // }
+    // if(xTaskCreate(TaskEDGE2, "Edge device 2 simulation", 4096, NULL, 3, NULL) != pdPASS){
+    //     Serial.println("[APP] Failed to start EDGE2 simulation");
+    // }
 }
 
 void loop(){
     //library service
     const unsigned int current_timer = millis();
-    if(current_timer - timer > 1000){
+    if(current_timer - timer > 1000 && LED_PIN >= 0){
         timer = current_timer;
         // led_pixel.setPixelColor(0, LED_state ? led_pixel.Color(20, 20, 20) : 0);
         // led_pixel.show();
@@ -72,6 +87,25 @@ void loop(){
 
     if(WiFi.status() == WL_CONNECTED){
         coreiot.loop();
+    }
+
+    const uint32_t status_time = millis();
+    const bool edge1_connected = edge1_seen && status_time - last_edge1_receive <= edge_timeout_ms;
+    const bool edge2_connected = edge2_seen && status_time - last_edge2_receive <= edge_timeout_ms;
+    if(WiFi.status() != WL_CONNECTED || !coreiot.is_connected()){
+        device_status = CollectStatus_t::PLATFORM_NOT_CONNECTED;
+    }
+    else if(edge1_connected && edge2_connected){
+        device_status = CollectStatus_t::NORMAL_FUNCTION;
+    }
+    else if(edge1_connected){
+        device_status = CollectStatus_t::EDGE1_CONNECTED;
+    }
+    else if(edge2_connected){
+        device_status = CollectStatus_t::EDGE2_CONNECTED;
+    }
+    else{
+        device_status = CollectStatus_t::NONE_DEVICE_CONNECTED;
     }
     Webpage_HandleClient();
 
@@ -89,6 +123,17 @@ void loop(){
         JsonDocument json_payload;
         DeserializationError error = deserializeJson(json_payload, receive_frame.payload, receive_frame.length);
         if(!error && json_payload.is<JsonObject>() && json_payload["data"].is<JsonObject>()){
+            // Refresh availability only for recognized device message types.
+            if(json_payload["data_type"] == "register" || json_payload["data_type"] == "telemetry"){
+                if(json_payload["device_name"] == "EDGE1"){
+                    last_edge1_receive = millis();
+                    edge1_seen = true;
+                }
+                else if(json_payload["device_name"] == "EDGE2"){
+                    last_edge2_receive = millis();
+                    edge2_seen = true;
+                }
+            }
             if (json_payload["data_type"] == "register") {
                 process_register(json_payload);
             }
@@ -186,6 +231,9 @@ void process_register(const JsonDocument &json_payload){
             coreiot.add_key(key);
         }
     }
+
+    Serial.printf("[APP] Registration processed for device: %s\r\n",
+                  json_payload["device_name"] | "unknown");
 }
 
 // Telemetry type payload can contain something like:

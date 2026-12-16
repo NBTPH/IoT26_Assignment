@@ -2,11 +2,15 @@
 #include <SHT35.h>
 #include <tinyml.h>
 #include <MQ2.h>
+#include <ble_server.h>
 #include <communication.h>
 #include <ArduinoJson.h>
+#include <freertos/semphr.h>
 
 #define RANDOM_SEED 26
-#define LED_PIN 48
+// #define LED_PIN 48
+
+const bool ble_enable = true; // Set true to enable BLE registration and telemetry transmission.
 
 // Adafruit_NeoPixel led_pixel(1, LED_PIN);
 uint16_t edge1_msg_id = 1; //Odd message id, ensures that it doesn't clash with EDGE2 message id
@@ -17,6 +21,27 @@ bool registration_queued = false;
 TempHumiSensor SHT35_result = {0, 0};
 uint16_t MQ2_result = 0;
 float TinyML_result = 0;
+static SemaphoreHandle_t state_mutex = NULL;
+unsigned int last_log_print = 0;
+
+void logs(){
+    const unsigned int current_time = millis();
+    if(current_time - last_log_print < 1000){
+        return;
+    }
+    if(state_mutex == NULL || xSemaphoreTake(state_mutex, portMAX_DELAY) != pdTRUE){
+        return;
+    }
+
+    last_log_print = current_time;
+
+    Serial.println("[EDGE1] Current state:");
+    Serial.printf("- Temperature: %.2f\r\n", SHT35_result.temperature);
+    Serial.printf("- Humidity: %.2f\r\n", SHT35_result.humidity);
+    Serial.printf("- Gas (MQ2): %u\r\n", static_cast<unsigned int>(MQ2_result));
+    Serial.printf("- TinyML: %.2f\r\n", TinyML_result);
+    xSemaphoreGive(state_mutex);
+}
 
 bool edge1_setup(){
     JsonDocument json_container;
@@ -67,15 +92,21 @@ bool edge1_setup(){
 void setup(){
     Serial.begin(115200);
 
+    state_mutex = xSemaphoreCreateMutex();
     pinMode(LED_PIN, OUTPUT);
 
-    if(xTaskCreate(TaskCommunication, "communication task", 4096, NULL, 3, NULL) != pdPASS){
-        Serial.println("[APP] Failed to start communication task");
+
+    // if(xTaskCreate(TaskCommunication, "communication task", 4096, NULL, 3, NULL) != pdPASS){
+    //     Serial.println("[APP] Failed to start communication task");
+    // }
+    if(ble_enable){
+        xTaskCreate(TaskCommunication, "communication task", 4096, NULL, 3, NULL);
     }
+    xTaskCreate(TaskSHT35, "SHT35 temp/humi sensor", 2048, NULL, 3, NULL);
+    xTaskCreate(TaskMQ2, "MQ2 gas sensor", 2048, NULL, 3, NULL);
+    xTaskCreate(TaskTinyML, "SHT35 temp/humi sensor", 2048, NULL, 3, NULL);
 
-    // xTaskCreate(TaskSHT35, "SHT35 temp/humi sensor", 2048, NULL, 3, NULL);
-
-    // loop() queues registration once TaskCommunication has created its queues.
+    // loop() queues registration once per BLE connection after subscription.
 }
 
 void loop(){
@@ -90,23 +121,45 @@ void loop(){
         LED_state = !LED_state;
     }
 
-    if(Transmit_Queue == NULL){
+    if(state_mutex == NULL){
         delay(10);
         return;
     }
-    if(!registration_queued){
-        registration_queued = edge1_setup();
-        delay(10);
-        return;
+    if(ble_enable){
+        if(Transmit_Queue == NULL){
+            delay(10);
+            return;
+        }
+        if(!deviceConnect){
+            registration_queued = false;
+            delay(10);
+            return;
+        }
+        if(ble_registration_pending.exchange(false)){
+            registration_queued = false;
+        }
+        if(!registration_queued){
+            if(!ble_notifications_enabled){
+                delay(10);
+                return;
+            }
+            registration_queued = edge1_setup();
+            delay(10);
+            return;
+        }
     }
+
+    xSemaphoreTake(state_mutex, portMAX_DELAY);
 
     // Sensor tasks may not be started yet. Consume the latest available samples.
     if(SHT35_result_queue != NULL){
-        while(xQueueReceive(SHT35_result_queue, &SHT35_result, 0) == pdTRUE){}
+        // while(xQueueReceive(SHT35_result_queue, &SHT35_result, 0) == pdTRUE){}
+        xQueueReceive(SHT35_result_queue, &SHT35_result, 1);
     }
     //Receive MQ2 result
     if(MQ2_result_queue != NULL){
-        while(xQueueReceive(MQ2_result_queue, &MQ2_result, 0) == pdTRUE){}
+        // while(xQueueReceive(MQ2_result_queue, &MQ2_result, 0) == pdTRUE){}
+        xQueueReceive(MQ2_result_queue, &MQ2_result, 1);
     }
     //Receive TinyML result, because tinyml frequency is significantly lower than other sensor read
     //send it only when a new sample is available (including a valid zero).
@@ -129,16 +182,19 @@ void loop(){
     data["humidity"] = SHT35_result.humidity;
     data["gas"] = MQ2_result;
 
+    setInput(SHT35_result.temperature, SHT35_result.humidity);
+
     if(tinyml_received){
         TinyML_result = temp_tinyml_result;
         data["tinyml"]  = TinyML_result;
     }
+    xSemaphoreGive(state_mutex);
 
     String payload;
     serializeJson(json_container, payload);
     size_t payload_length = payload.length();
 
-    if(payload_length <= MAX_PAYLOAD_LENGTH){
+    if(ble_enable && payload_length <= MAX_PAYLOAD_LENGTH){
         SimpleProtocol_frame transmit_frame = {};
         transmit_frame.msg_id = edge1_msg_id;
         memcpy(&transmit_frame.payload[0], payload.c_str(), payload_length);
@@ -154,5 +210,6 @@ void loop(){
     }
 
     //Send telemetry every 1s
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    logs();
+    vTaskDelay(1000);
 }

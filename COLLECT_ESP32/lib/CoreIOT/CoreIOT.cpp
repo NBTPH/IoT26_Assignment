@@ -1,6 +1,7 @@
 #include <CoreIOT.h>
 #include <CIOT_Debug.h>
 #include <ArduinoJson.h>
+#include <topics.h>
 #include <cstring>
 #include <functional>
 #include <new>

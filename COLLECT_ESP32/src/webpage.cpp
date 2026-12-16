@@ -14,6 +14,8 @@ bool routesInitialized = false;
 bool serverStarted = false;
 
 extern const char index_html_start[] asm("_binary_webpage_index_html_start");
+extern const char style_css_start[] asm("_binary_webpage_style_css_start");
+extern const char script_js_start[] asm("_binary_webpage_script_js_start");
 
 bool isValidHexColor(const std::string& color) {
   if (color.size() != 7 || color[0] != '#') return false;
@@ -35,6 +37,16 @@ void sendJsonError(int statusCode, const char* message) {
 void handleHome() {
   server.sendHeader("Cache-Control", "no-store");
   server.send_P(200, "text/html; charset=utf-8", index_html_start);
+}
+
+void handleStyle() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send_P(200, "text/css; charset=utf-8", style_css_start);
+}
+
+void handleScript() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send_P(200, "application/javascript; charset=utf-8", script_js_start);
 }
 
 void handleStatus() {
@@ -123,7 +135,7 @@ void handleStatus() {
 void handleControl() {
   JsonDocument command;
   if (deserializeJson(command, server.arg("plain")) || !command.is<JsonObject>()) {
-    sendJsonError(400, "JSON không hợp lệ");
+    sendJsonError(400, "Invalid JSON");
     return;
   }
 
@@ -149,7 +161,7 @@ void handleControl() {
     } else if (key == "fan" && (value.is<int>() || value.is<unsigned int>())) {
       const long parsedValue = value.as<long>();
       if (parsedValue < 0 || parsedValue > FAN_MAX_VALUE) {
-        sendJsonError(400, "Giá trị quạt phải nằm trong khoảng 0 đến 4095");
+        sendJsonError(400, "Fan value must be between 0 and 4095");
         return;
       }
       hasFan = true;
@@ -157,18 +169,18 @@ void handleControl() {
     } else if (key == "neo" && value.is<const char*>()) {
       neoValue = value.as<std::string>();
       if (!isValidHexColor(neoValue)) {
-        sendJsonError(400, "Màu neo phải có định dạng #RRGGBB");
+        sendJsonError(400, "Neo color must use the #RRGGBB format");
         return;
       }
       hasNeo = true;
     } else {
-      sendJsonError(400, "Trường điều khiển hoặc kiểu dữ liệu không được hỗ trợ");
+      sendJsonError(400, "Unsupported control field or data type");
       return;
     }
   }
 
   if (!hasLight1 && !hasLight2 && !hasFan && !hasNeo) {
-    sendJsonError(400, "Không có trường điều khiển hợp lệ");
+    sendJsonError(400, "No valid control fields provided");
     return;
   }
 
@@ -180,7 +192,7 @@ void handleControl() {
       (hasLight2 && !coreiot.read_key<bool>("light2", currentLight2)) ||
       (hasFan && !coreiot.read_key<unsigned int>("fan", currentFan)) ||
       (hasNeo && !coreiot.read_key<std::string>("neo", currentNeo))) {
-    sendJsonError(503, "Key EDGE2 được yêu cầu chưa được đăng ký");
+    sendJsonError(503, "A requested EDGE2 key has not been registered");
     return;
   }
 
@@ -207,7 +219,7 @@ void handleControl() {
   }
 
   if (!writeOk) {
-    sendJsonError(503, "Không thể cập nhật key được yêu cầu");
+    sendJsonError(503, "Unable to update a requested key");
     return;
   }
 
@@ -218,6 +230,8 @@ void handleControl() {
 void Webpage_Init() {
   if (routesInitialized) return;
   server.on("/", HTTP_GET, handleHome);
+  server.on("/style.css", HTTP_GET, handleStyle);
+  server.on("/script.js", HTTP_GET, handleScript);
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/control", HTTP_POST, handleControl);
   routesInitialized = true;

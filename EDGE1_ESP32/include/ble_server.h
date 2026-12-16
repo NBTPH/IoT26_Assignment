@@ -2,6 +2,7 @@
 #define BLE_SERVER_H
 
 #include <global.h>
+#include <atomic>
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLEDevice.h>
@@ -10,7 +11,9 @@
 #define CHARACTERISTIC_UUID "c41ef23f-c6a1-4df4-939b-7f37eb9cb828"
 
 extern BLECharacteristic *pCharacteristics;
-extern volatile bool deviceConnect;
+extern std::atomic<bool> deviceConnect;
+extern std::atomic<bool> ble_registration_pending;
+extern std::atomic<bool> ble_notifications_enabled;
 
 class MyServerCallbacks : public BLEServerCallbacks{
     public : 
@@ -20,6 +23,6 @@ class MyServerCallbacks : public BLEServerCallbacks{
 
 void BLE_Init();
 
-void BLE_Send(const uint8_t *p_data, size_t length);
+bool BLE_Send(const uint8_t *p_data, size_t length);
 
 #endif

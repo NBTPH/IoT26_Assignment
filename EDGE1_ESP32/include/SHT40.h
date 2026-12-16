@@ -1,5 +1,5 @@
-#ifndef SHT35_H
-#define SHT35_H
+#ifndef SHT40_H
+#define SHT40_H
 
 #include <global.h>
 #include <TinyModbusMaster.h>

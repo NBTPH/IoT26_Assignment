@@ -117,7 +117,7 @@ static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit)
     }
 
     //Then transmit the data and delete the raw bytes buffer
-    const bool transmit_success = sendData(buffer, buffer_length);
+    const bool transmit_success = BLE_Send(buffer, buffer_length);
     delete[] buffer;
 
     if(!transmit_success){

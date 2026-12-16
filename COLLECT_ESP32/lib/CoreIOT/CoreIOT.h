@@ -57,6 +57,7 @@ public:
 
     bool begin();
     void loop();
+    bool is_connected() { return state == CIOT_FSMState::CONNECTED && mqtt.is_connected(); }
 };
 
 extern template bool CoreIOT::add_key(CIOT_DataKey<bool>& key);

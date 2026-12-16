@@ -88,7 +88,7 @@ SimpleProtocol_ret parse_frame(SimpleProtocol_frame *frame, const uint8_t *buffe
     
     else{ //if not then we have received a message
 
-        if(frame == NULL || frame->payload != NULL){
+        if(frame == NULL){
             return SimpleProtocol_ret::PARAMETER_ERROR; //an empty frame pointer should be provided for this one
         }
 

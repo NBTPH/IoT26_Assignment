@@ -1,25 +1,19 @@
 #include <communication.h>
-#include "esp_now_transport.h"
+#include <receive.h>
+#include <esp_now_transport.h>
 #include <string.h>
 #include <new>
 #include <vector>
 
 //Some internal helper funcions
-static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit);
-static void process_receive(const uint8_t *buffer, size_t buffer_length);
+static void process_transmit(CommunicationContext *ctx, const SimpleProtocol_frame &frame, bool retransmit);
+static void process_receive(CommunicationContext *ctx, const uint8_t *buffer, size_t buffer_length);
 
 //Constant configs
-static const bool delivery_check = true;
-static const uint8_t transmit_retries = 5;
-static const uint32_t retry_interval = 1000;
 static const uint8_t awaiting_size = 5;
 static const uint8_t queue_size = 5;
 
 //Queues and state variables
-static std::vector<SimpleProtocol_frame> awaiting_ack_queue;
-static uint32_t last_transmit = 0;
-static uint8_t retry_attempt = 0;
-
 QueueHandle_t Transmit_Queue = NULL;
 QueueHandle_t Receive_Queue = NULL;
 
@@ -41,46 +35,60 @@ void TaskCommunication(void *pvParameter){
     }
 
     initESPNOW();
-    last_transmit = millis();
+    CommunicationContext &transmit_context = espnow_communication_context;
+    transmit_context.last_transmit_ms = millis();
 
-    uint8_t receive_data[256] = {0};
+    uint8_t receive_data[MAX_PAYLOAD_LENGTH + 6] = {0};
 
     vTaskDelay(1000); //wait for a bit for the queues to be initialized
     
     while(1){
-        const uint32_t current_time = millis();
+
+        //Because simulation run don't need any communication processing and just use the application's queue interface
+        if(simulation_run){
+            vTaskDelay(1000);
+            continue;
+        }
 
         SimpleProtocol_frame transmit_frame = {};
         if(xQueueReceive(Transmit_Queue, &transmit_frame, 1) == pdTRUE){
-            process_transmit(transmit_frame, false);
+            process_transmit(&transmit_context, transmit_frame, false);
         }
 
-        if(!awaiting_ack_queue.empty() && current_time - last_transmit >= retry_interval){
-            if(retry_attempt >= transmit_retries && !awaiting_ack_queue.empty()){
+        const uint32_t current_time = millis();
+        if(!transmit_context.awaiting_ack.empty() &&
+           current_time - transmit_context.last_transmit_ms >= transmit_context.retry_interval_ms){
+            if(transmit_context.retry_attempt >= transmit_context.max_retries){
 
-                SimpleProtocol_frame failed_frame = awaiting_ack_queue.front();
-                awaiting_ack_queue.erase(awaiting_ack_queue.begin());
+                SimpleProtocol_frame failed_frame = transmit_context.awaiting_ack.front();
+                transmit_context.awaiting_ack.erase(transmit_context.awaiting_ack.begin());
                 
-                retry_attempt = 0;
-                last_transmit = millis();
+                transmit_context.retry_attempt = 0;
+                transmit_context.last_transmit_ms = millis();
 
                 Serial.print("[COMM] [ERROR] Communication failed to transmit ");
                 Serial.printf("msg id: %d\r\n", failed_frame.msg_id);
 
             }
             else{
-                process_transmit(awaiting_ack_queue.front(), true);
+                process_transmit(&transmit_context, transmit_context.awaiting_ack.front(), true);
             }
         }
 
-        const int received_amount = recvData(receive_data, sizeof(receive_data));
-        if(received_amount > 0 && (size_t)(received_amount) <= sizeof(receive_data)){
-            process_receive(receive_data, (size_t)(received_amount));
+        CommunicationContext *context = NULL;
+        const size_t received_amount = readBuffer(context, receive_data, sizeof(receive_data));
+        if(received_amount > 0 && received_amount <= sizeof(receive_data)){
+            process_receive(context, receive_data, received_amount);
         }
     }
 }
 
-static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit){
+static void process_transmit(CommunicationContext *ctx, const SimpleProtocol_frame &frame, bool retransmit){
+    if(ctx == NULL || ctx->send == NULL){
+        Serial.println("[COMM] [ERROR] Transport is not available for transmission");
+        return;
+    }
+
     //Check if the frame's payload is too large for config
     if(frame.length > MAX_PAYLOAD_LENGTH){
         Serial.println("[COMM] [ERROR] Payload exceeds protocol maximum");
@@ -89,12 +97,12 @@ static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit)
 
     //If this is a retrasnmit attempt, increment retransmit count and record the time of retransmit
     if(retransmit){
-        retry_attempt++;
-        last_transmit = millis();
+        ctx->retry_attempt++;
+        ctx->last_transmit_ms = millis();
     }
 
     //If delivery check is enabled, check if the frame is not an ack, that this is not a retransmit and queue size has not exceeds the max awaiting queue size
-    if(delivery_check && frame.length > 0 && !retransmit && awaiting_ack_queue.size() >= awaiting_size){
+    if(ctx->delivery_check && frame.length > 0 && !retransmit && ctx->awaiting_ack.size() >= awaiting_size){
         Serial.println("[COMM] [ERROR] Awaiting-ACK queue is full");
         return;
     }
@@ -115,7 +123,10 @@ static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit)
     }
 
     //Then transmit the data and delete the raw bytes buffer
-    const bool transmit_success = sendData(buffer, buffer_length);
+    bool transmit_success = false;
+    if(ctx->send != NULL){
+        transmit_success = ctx->send(buffer, buffer_length);
+    }
     delete[] buffer;
 
     if(!transmit_success){
@@ -124,16 +135,16 @@ static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit)
     }
 
     //if delivery_check is enabled, and the transmit frame is not an ack frame or this operation is not a retransmit, add the frame to awaiting queue
-    if(delivery_check && frame.length > 0 && !retransmit){
-        if(awaiting_ack_queue.size() < awaiting_size){
+    if(ctx->delivery_check && frame.length > 0 && !retransmit){
+        if(ctx->awaiting_ack.size() < awaiting_size){
             //Adds to the awaiting queue
-            const bool was_empty = awaiting_ack_queue.empty();
-            awaiting_ack_queue.push_back(frame);
+            const bool was_empty = ctx->awaiting_ack.empty();
+            ctx->awaiting_ack.push_back(frame);
 
             //If queue was empty before and this is first added, reset timing variables
             if(was_empty){
-                retry_attempt = 0;
-                last_transmit = millis();
+                ctx->retry_attempt = 0;
+                ctx->last_transmit_ms = millis();
             }
         }
         else{
@@ -145,8 +156,8 @@ static void process_transmit(const SimpleProtocol_frame &frame, bool retransmit)
     // Serial.printf("msg id: %d\r\n", frame.msg_id);
 }
 
-static void process_receive(const uint8_t *buffer, size_t buffer_length){
-    if(buffer == NULL || buffer_length == 0){
+static void process_receive(CommunicationContext *ctx, const uint8_t *buffer, size_t buffer_length){
+    if(buffer == NULL || buffer_length == 0 || ctx == NULL){
         return;
     }
 
@@ -158,18 +169,18 @@ static void process_receive(const uint8_t *buffer, size_t buffer_length){
     //If receive an ack frame
     if(receive_frame.length == 0){
         
-        if(delivery_check){
+        if(ctx->delivery_check){
             
-            for(auto it = awaiting_ack_queue.begin(); it != awaiting_ack_queue.end(); it++){
+            for(auto it = ctx->awaiting_ack.begin(); it != ctx->awaiting_ack.end(); it++){
                 
                 if(it->msg_id == receive_frame.msg_id){
-                    const bool was_front = (it == awaiting_ack_queue.begin());
+                    const bool was_front = (it == ctx->awaiting_ack.begin());
                     SimpleProtocol_frame acknowledged_frame = *it;
-                    awaiting_ack_queue.erase(it);
+                    ctx->awaiting_ack.erase(it);
 
                     if(was_front){
-                        retry_attempt = 0;
-                        last_transmit = millis();
+                        ctx->retry_attempt = 0;
+                        ctx->last_transmit_ms = millis();
                     }
 
                     // Serial.print("[COMM] [INFO] Communication received acknowledge frame for ");
@@ -191,9 +202,10 @@ static void process_receive(const uint8_t *buffer, size_t buffer_length){
     }
 
     //If delivery check is enabled, send back an acknowledge frame
-    if(delivery_check){
-        SimpleProtocol_frame ack_frame = {receive_frame.msg_id, 0, NULL, 0};
-        process_transmit(ack_frame, false);
+    if(ctx->delivery_check){
+        SimpleProtocol_frame ack_frame = {};
+        ack_frame.msg_id = receive_frame.msg_id;
+        process_transmit(ctx, ack_frame, false);
     }
 
     // Serial.print("[COMM] [INFO] Communication received ");

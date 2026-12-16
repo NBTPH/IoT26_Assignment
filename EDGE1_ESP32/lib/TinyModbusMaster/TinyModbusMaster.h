@@ -32,7 +32,7 @@ private:
     uint16_t *buffer = NULL;
     uint16_t buffer_allocated = 0;
     Stream* serial = NULL; ///< reference to serial port object
-    uint32_t timeout_ms = 1000;
+    uint32_t timeout_ms = 2000;
     void (*spin)(unsigned int ms) = NULL; // delay function pointer for timeout, paramter has to be in ms
     int16_t direction_pin = -1;
 public:
