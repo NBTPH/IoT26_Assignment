@@ -126,7 +126,7 @@ static bool scanAndConnect() {
 
     pScan->setActiveScan(true);
 
-    Serial.println("Scanning for BLE Server...");
+    Serial.println("[BLE] Scanning for BLE Server...");
 
     BLEScanResults results = pScan->start(5, false);
 
@@ -137,7 +137,7 @@ static bool scanAndConnect() {
         if (device.haveServiceUUID() &&
             device.isAdvertisingService(serviceUUID)) {
 
-            Serial.println("BLE Server found!");
+            Serial.println("[BLE] BLE Server found!");
 
             BLEAddress serverAddress = device.getAddress();
 
@@ -150,7 +150,7 @@ static bool scanAndConnect() {
 
     pScan->clearResults();
 
-    Serial.println("BLE Server not found");
+    Serial.println("[BLE] BLE Server not found");
 
     return false;
 }

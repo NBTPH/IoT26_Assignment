@@ -11,11 +11,15 @@ This repository is the implementation of the demonstration showcasing a smart ho
 |  T05  | Tooling for data collection, training and exporting a TinyML model                  |   1    |     NBTPH      |
 |  T06  | Wireless communication using ESP-NOW                                                |  1.5   |   kai-madmax   |
 |  T07  | On-device web server (self-implemented – local display and control)                 |   1    |  MacKnight1110 |
-|  T08  | IoT Gateway implemented on a PC (or Raspberry Pi)                                   |   1    |     NBTPH      |
+|  T08  | IoT Gateway implemented on a PC (or Raspberry Pi)                                   |   1    |  MacKnight1110 (NBTPH supported)      |
 |  T11  | Develop the application, design dashboards, monitor and control remotely on CoreIOT |   1    |  MacKnight1110 |
-|  T12  | Using RuleChain to develop smart features                                           |   1    |  MacKnight1110 |
-|  T13  | Sending alert notifications when data exceeds a threshold                           |  0.5   |  MacKnight1110 |
-|  T15  | IoT Gateway on CoreIOT synchronized with the local IoT Gateway                      |   2    |     NBTPH      |
+|  T15  | IoT Gateway on CoreIOT synchronized with the local IoT Gateway                      |   2    |     kai-madmax (NBTPH supported)      |
+
+## Advanced features demonstrated
+
+| Code  | Advance features                                                                    | Points |   Deployed by  |
+| :---: | ----------------------------------------------------------------------------------- | :----: | :------------: |
+|  N07  | Self-deployed ThingsBoard on a local machine                                        |   1    |     NBTPH      |
 
 ## System architecture
 

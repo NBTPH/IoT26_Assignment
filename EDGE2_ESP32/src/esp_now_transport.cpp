@@ -4,8 +4,7 @@
 #include <esp_wifi.h>
 
 //adjust to the MAC address device you want to send data
-uint8_t broadcastAddress[6] = {0xDC, 0x0A, 0x69, 0xC7, 0xE3, 0xCC};
-// uint8_t broadcastAddress[6] = {0xdc, 0x0a, 0x69, 0xc7, 0xe3, 0xcc}; // esp32 s3
+uint8_t broadcastAddress[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 String success;
 
 struct_message  incomingReadings;

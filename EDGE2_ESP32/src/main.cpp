@@ -129,16 +129,14 @@ void setup(){
     }
 
     // if(xTaskCreate(TaskSimulation, "simulation task", 4096, NULL, 1, NULL) != pdPASS){
-    //     Serial.println("[APP] Failed to start telemetry task");
+    //     Serial.println("[APP] Failed to start simulation task");
     // }
 
     if(xTaskCreate(TaskButtonDebounce, "button task", 4096, NULL, 1, NULL) != pdPASS){
-        Serial.println("[APP] Failed to start telemetry task");
+        Serial.println("[APP] Failed to start button task");
     }
 
     vTaskDelay(2000);
-
-    // xTaskCreate(TaskSHT35, "SHT35 temp/humi sensor", 2048, NULL, 3, NULL);
 }
 
 void loop(){

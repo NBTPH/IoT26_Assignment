@@ -1,5 +1,5 @@
 #include <global.h>
-#include <SHT35.h>
+#include <SHT40.h>
 #include <tinyml.h>
 #include <MQ2.h>
 #include <ble_server.h>

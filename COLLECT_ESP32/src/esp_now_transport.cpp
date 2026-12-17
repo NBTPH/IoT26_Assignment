@@ -3,8 +3,7 @@
 // dc:0a:69:c7:e3:cc
 
 //adjust to the MAC address device you want to send data
-uint8_t broadcastAddress[6] = {0xA4, 0xCB, 0x8F, 0xF1, 0x93, 0xF0};
-// uint8_t broadcastAddress[6] = {0xdc, 0x0a, 0x69, 0xc7, 0xe3, 0xcc}; // esp32 s3
+uint8_t broadcastAddress[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 String success;
 
 struct_message  incomingReadings;
@@ -15,16 +14,26 @@ uint8_t *receive_buffer = NULL;
 int receive_buffer_size = 0;
 
 CommunicationContext espnow_communication_context;
+static bool peer_reachable = false;
+static uint32_t last_peer_success = 0;
+static constexpr uint32_t peer_check_interval_ms = 5000;
 
 void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status){
+    if(mac_addr == NULL || memcmp(mac_addr, broadcastAddress, sizeof(broadcastAddress)) != 0){
+        return;
+    }
+    peer_reachable = (status == ESP_NOW_SEND_SUCCESS);
+    if(peer_reachable){
+        last_peer_success = millis();
+    }
 
     // Serial.print("\r\nLast Packet Sent Status: \t");
     // Serial.println(status == ESP_NOW_SEND_SUCCESS ? "[SUCCESS] Delivery Success" : "[ERROR] Delivery fail");
     if(status == 0){
-        success = "[SUCCESS] Delivery Success.";
+        success = "[ESP_NOW] [SUCCESS] Delivery Success.";
     }
     else{
-        success = "[ERROR] Delivery fail";
+        success = "[ESP_NOW] [ERROR] Delivery fail";
     }
 
 }
@@ -35,6 +44,33 @@ void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len){
 
     // Serial.print("ESPNOW] Byte received: ");
     // Serial.println(len);
+}
+
+static void TaskESPNOWPeer(void *pvParameter){
+    // EDGE2 sends even message IDs, so this unmatched ACK cannot clear its data frames.
+    SimpleProtocol_frame probe_frame = {};
+    probe_frame.msg_id = 1;
+    uint8_t probe[6] = {};
+    if(serialize_frame(&probe_frame, probe, sizeof(probe)) != SimpleProtocol_ret::OK){
+        vTaskDelete(NULL);
+        return;
+    }
+
+    bool probe_attempted = false;
+    while(1){
+        // Successful ordinary traffic already confirms reachability.
+        if(!peer_reachable || millis() - last_peer_success >= peer_check_interval_ms){
+            if(probe_attempted && !peer_reachable){
+                Serial.println("[ESP_NOW] Peer not reachable; retrying...");
+            }
+            peer_reachable = false;
+            if(esp_now_send(broadcastAddress, probe, sizeof(probe)) != ESP_OK){
+                Serial.println("[ESP_NOW] Failed to send reachability probe");
+            }
+            probe_attempted = true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(peer_check_interval_ms));
+    }
 }
 
 void initESPNOW(){
@@ -84,6 +120,9 @@ void initESPNOW(){
 
     // Register for a callback function that will be called when data is received
     esp_now_register_recv_cb(esp_now_recv_cb_t(onDataRecv));
+    if(!simulation_run && xTaskCreate(TaskESPNOWPeer, "ESP-NOW peer check", 2048, NULL, 1, NULL) != pdPASS){
+        Serial.println("[ESP_NOW] Failed to start peer check task");
+    }
 }
 
 // TESTING FUNCTION

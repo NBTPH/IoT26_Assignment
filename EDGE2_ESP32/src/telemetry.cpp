@@ -62,11 +62,11 @@ void TaskTelemetry(void *pvParameter){
             last_connected = false;
         }
         else if(!last_connected){
-            if(!edge2_setup()){
-                vTaskDelay(pdMS_TO_TICKS(1000));
+            last_connected = true;
+            if(edge2_setup()){
+                vTaskDelay(pdMS_TO_TICKS(3000));
                 continue;
             }
-            last_connected = true;
         }
 
         // Keep sending while disconnected so delivery callbacks can detect recovery.
